@@ -11,10 +11,18 @@ struct StoreTests {
         return url
     }
 
+    @Test func pressingAStar() {
+        #expect(Rating.pressed(5, nil, last: nil) == 5)
+        #expect(Rating.pressed(5, 5, last: 5) == 4.5)
+        #expect(Rating.pressed(5, 4.5, last: 5) == nil)
+        #expect(Rating.pressed(5, 4.5, last: nil) == 5)
+        #expect((1...5).map { Rating.fill($0, 3.5) } == [1, 1, 1, 0.5, 0])
+    }
+
     @Test func ratingMovesOnlyWhatItMust() {
         let clock = testClock()
-        let shelf = [("a", nil), ("b", 3), ("c", 5), ("d", 3), ("e", nil), ("f", 5)].map { id, rating in makeCopy(id, clock) { $0.rating = rating } }
-        #expect(Ordering.byRating(shelf).map(\.id) == ["c", "f", "b", "d", "a", "e"])
+        let shelf = ([("a", nil), ("b", 3), ("c", 4.5), ("d", 3), ("e", nil), ("f", 5)] as [(String, Double?)]).map { id, rating in makeCopy(id, clock) { $0.rating = rating } }
+        #expect(Ordering.byRating(shelf).map(\.id) == ["f", "c", "b", "d", "a", "e"])
     }
 
     @Test func recordsSurviveARoundTrip() throws {

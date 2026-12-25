@@ -7,7 +7,7 @@ struct CopyDraft: Equatable {
     var price = ""
     var day: Date?
     var shop = ""
-    var rating: Int?
+    var rating: Double?
     var notes = ""
     var hidden = false
     var title = "", artist = "", year = "", label = "", number = ""

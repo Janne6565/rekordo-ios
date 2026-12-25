@@ -25,7 +25,7 @@ struct LibraryScreen: View {
         if let held { return held }
         var out = model.sortedCopies
         if let format { out = out.filter { $0.format(in: model.release($0)) == format } }
-        if let minRating { out = out.filter { ($0.rating ?? 0) >= minRating } }
+        if let minRating { out = out.filter { ($0.rating ?? 0) >= Double(minRating) } }
         if showingArrived, let ids = model.outcome?.ids { let arrived = Set(ids); out = out.filter { arrived.contains($0.id) } }
         return out
     }
@@ -218,7 +218,7 @@ struct CopyTile: View {
         }
         .lineLimit(1).contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([release?.title, release?.artistName, copy.format(in: release).label, copy.rating.map { "\(L("detail.rating")) \($0)/5" }].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([release?.title, release?.artistName, copy.format(in: release).label, copy.rating.map { "\(L("detail.rating")) \(Rating.spoken($0))/5" }].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -253,7 +253,7 @@ private struct FilterMenu: View {
                 Text(minRating.map { L("rating.atLeast", count: $0) } ?? L("rating.any"))
             }
             .font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).padding(.horizontal, 18)
-            StarPicker(rating: $minRating, spacing: 46).padding(.horizontal, 12)
+            StarFloorPicker(floor: $minRating, spacing: 46).padding(.horizontal, 12)
             Divider().padding(.horizontal, 18).padding(.vertical, 8)
             Text(L("library.sort")).font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).padding(.horizontal, 18)
             Menu {
@@ -299,7 +299,7 @@ private struct LibraryFinder: View {
         return [
             .init(title: L("library.filters.format"), facets: Format.choosable.map { format in .init(id: "f:\(format.rawValue)", group: "format", name: format.label) { $0.format(in: model.release($0)) == format } }),
             .init(title: L("finder.decade"), facets: decades.map { decade in .init(id: "d:\(decade)", group: "decade", name: L("finder.decadeName", ["decade": decade < 2000 ? String(decade % 100) : String(decade)])) { model.release($0)?.year.map { $0 / 10 * 10 } == decade } }),
-            .init(title: L("detail.rating"), facets: [5, 4, 3].map { stars in .init(id: "r:\(stars)", group: "rating", name: stars == 5 ? L("finder.fiveStars") : L("finder.stars", ["count": stars])) { ($0.rating ?? 0) >= stars } }),
+            .init(title: L("detail.rating"), facets: [5, 4, 3].map { stars in .init(id: "r:\(stars)", group: "rating", name: stars == 5 ? L("finder.fiveStars") : L("finder.stars", ["count": stars])) { ($0.rating ?? 0) >= Double(stars) } }),
             .init(title: L("finder.unfinished"), facets: [
                 .init(id: "u:grade", group: "u:grade", name: L("finder.notGraded")) { $0.condition == nil && $0.format(in: model.release($0)) != .digital },
                 .init(id: "u:price", group: "u:price", name: L("finder.noPrice")) { $0.pricePaidCents == nil },

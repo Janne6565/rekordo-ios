@@ -17,7 +17,7 @@ struct RollSheet: View {
 
     init(format: Format?, minRating: Int?) { (_format, _minRating) = (State(initialValue: format), State(initialValue: minRating)) }
 
-    private var pool: [Copy] { model.copies.filter { copy in (format == nil || copy.format(in: model.release(copy)) == format) && (copy.rating ?? 0) >= (minRating ?? 0) } }
+    private var pool: [Copy] { model.copies.filter { copy in (format == nil || copy.format(in: model.release(copy)) == format) && (copy.rating ?? 0) >= Double(minRating ?? 0) } }
     private var winner: Copy? { phase == .landed ? slots[Int(position.rounded())] : nil }
     private var chrome: CoverChrome { .of(winner.flatMap(model.release)?.coverTheme, night: scheme == .dark) }
 
@@ -55,7 +55,7 @@ struct RollSheet: View {
                 VStack(spacing: 5) {
                     Text(release.title).font(.recordTitle).lineLimit(3)
                     Text(release.artistName).font(.body.weight(.semibold)).foregroundStyle(chrome.accent)
-                    Text([winner.format(in: release).label, release.year.map(String.init), winner.condition?.label].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(chrome.muted).padding(.top, 3)
+                    Text([winner.format(in: release).label, release.year.map(String.init), winner.condition?.label, winner.rating.map(Rating.stars)].compactMap { $0 }.joined(separator: " · ")).font(.subheadline).foregroundStyle(chrome.muted).padding(.top, 3)
                 }
                 .multilineTextAlignment(.center).transition(.opacity).accessibilityElement(children: .combine)
             }

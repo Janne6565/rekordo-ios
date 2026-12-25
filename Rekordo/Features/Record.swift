@@ -103,7 +103,7 @@ private struct Removal: ViewModifier {
         var goes: [String] = []
         if copy.condition != nil || copy.sleeveCondition != nil { goes.append(L("remove.condition")) }
         if let paid = copy.pricePaidCents { goes.append("\(L("remove.paid")) \(Money.display(paid, copy.currency, fraction: true))") }
-        if let rating = copy.rating { goes.append("\(L("remove.rating")) \(String(repeating: "★", count: rating))") }
+        if let rating = copy.rating { goes.append("\(L("remove.rating")) \(Rating.stars(rating).replacingOccurrences(of: "☆", with: ""))") }
         if copy.notes?.trimmed.nilIfEmpty != nil { goes.append(L("remove.note")) }
         if let count = model.photos[copy.id]?.count { goes.append(L("remove.photos", count: count)) }
         let others = model.siblings(of: copy).count

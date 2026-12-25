@@ -130,34 +130,70 @@ struct ChipLabel: View {
 
 /// A rating to read. Nothing at all without one: hollow stars all over a shelf read as homework.
 struct StarLine: View {
-    var rating: Int?
+    var rating: Double?
     var body: some View {
         if let rating, rating > 0 {
             HStack(spacing: 1.5) {
-                ForEach(1...5, id: \.self) { Image(systemName: "star.fill").foregroundStyle($0 <= rating ? Color.accent : .ink.opacity(0.2)) }
+                ForEach(1...5, id: \.self) { star in
+                    Image(systemName: "star.fill").foregroundStyle(Color.ink.opacity(0.2)).overlay {
+                        Image(systemName: "star.fill").foregroundStyle(Color.accent)
+                            .mask { GeometryReader { Rectangle().frame(width: $0.size.width * Rating.fill(star, rating)) } }
+                    }
+                }
             }
             .font(.system(size: 9)).padding(.top, 3).accessibilityHidden(true)
         }
     }
 }
 
-/// Five stars. Tapping the lit one again takes the rating off.
+/// Five stars to press, in halves. What a press does is `Rating.pressed`, which the web app shares.
 struct StarPicker: View {
-    @Binding var rating: Int?
+    @Binding var rating: Double?
     var size: CGFloat = 23
     var color: Color = .accent
     var empty: Color = .inkSubtle
     var spacing: CGFloat = 38
+    @State private var last: Int?
+    var body: some View {
+        StarRow(rating: rating, size: size, color: color, empty: empty, spacing: spacing) { star in
+            Rating.pressed(star, rating, last: last).map { L("editor.rate", ["count": Rating.spoken($0)]) } ?? L("editor.clearRating")
+        } press: { star in
+            let next = Rating.pressed(star, rating, last: last)
+            last = star
+            withAnimation(.snappy) { rating = next }
+        }
+    }
+}
+
+/// The least a record has to have. Whole stars, and the lit one again takes it off.
+struct StarFloorPicker: View {
+    @Binding var floor: Int?
+    var spacing: CGFloat = 38
+    var body: some View {
+        StarRow(rating: floor.map(Double.init), spacing: spacing) { L("editor.rate", ["count": $0]) } press: { star in
+            withAnimation(.snappy) { floor = floor == star ? nil : star }
+        }
+    }
+}
+
+private struct StarRow: View {
+    var rating: Double?
+    var size: CGFloat = 23
+    var color: Color = .accent
+    var empty: Color = .inkSubtle
+    var spacing: CGFloat
+    var label: (Int) -> String
+    var press: (Int) -> Void
     var body: some View {
         HStack(spacing: 0) {
             ForEach(1...5, id: \.self) { star in
-                let on = star <= (rating ?? 0)
-                Button { withAnimation(.snappy) { rating = rating == star ? nil : star } } label: {
-                    Image(systemName: on ? "star.fill" : "star").font(.system(size: size)).foregroundStyle(on ? color : empty)
-                        .symbolEffect(.bounce, value: on).frame(width: spacing, height: 44).contentShape(.rect)
+                let fill = Rating.fill(star, rating)
+                Button { press(star) } label: {
+                    Image(systemName: fill == 1 ? "star.fill" : fill > 0 ? "star.leadinghalf.filled" : "star").font(.system(size: size)).foregroundStyle(fill > 0 ? color : empty)
+                        .symbolEffect(.bounce, value: fill).frame(width: spacing, height: 44).contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(L("editor.rate", count: star)).accessibilityAddTraits(star == rating ? .isSelected : [])
+                .accessibilityLabel(label(star)).accessibilityAddTraits(fill > 0 && star == Int((rating ?? 0).rounded(.up)) ? .isSelected : [])
             }
         }
         .sensoryFeedback(.selection, trigger: rating)

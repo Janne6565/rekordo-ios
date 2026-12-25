@@ -590,7 +590,7 @@ private struct SharedPager: View {
             out.append(.init(L("sharedDetail.format"), format.label, ""))
         }
         if let year = item.year { out.append(.init(L("sharedDetail.year"), String(year), "")) }
-        if let rating = item.rating { out.append(.init(L("sharedDetail.rating"), String(repeating: "★", count: rating), "")) }
+        if let rating = item.rating { out.append(.init(L("sharedDetail.rating"), Rating.stars(rating), "")) }
         if prices, let paid = item.pricePaidCents { out.append(.init(L("sharedDetail.paid"), Money.display(paid, item.currency ?? "EUR", fraction: true), "")) }
         return out
     }

@@ -202,6 +202,20 @@ enum Barcode {
 }
 
 enum Rating {
+    /// The first press on a star gives all of it, the second half, and the third takes the rating off.
+    /// Only a star that was also pressed just before is cleared: a stored 4.5 goes to 5 first.
+    static func pressed(_ star: Int, _ rating: Double?, last: Int?) -> Double? {
+        let whole = Double(star), half = whole - 0.5
+        if rating == whole { return half }
+        return rating == half && last == star ? nil : whole
+    }
+    /// How much of a star is lit: 0, 0.5 or 1.
+    static func fill(_ star: Int, _ rating: Double?) -> Double {
+        let given = (min(5, max(0, rating ?? 0)) * 2).rounded() / 2
+        return min(1, max(0, given - Double(star - 1)))
+    }
+    /// "4,5" where that is how it is written.
+    static func spoken(_ rating: Double) -> String { rating.formatted(.number.precision(.fractionLength(0...1)).locale(L10n.locale)) }
     /// "★★★★½", the half written out, so that 4.5 cannot be mistaken for 4 or 5.
     static func stars(_ rating: Double) -> String {
         let halves = Int((min(5, max(0, rating)) * 2).rounded())
