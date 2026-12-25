@@ -16815,6 +16815,23 @@
         }
       }
     },
+    "sort.RATING_DESC" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rating"
+          }
+        }
+      }
+    },
     "sort.YEAR_DESC" : {
       "extractionState" : "manual",
       "localizations" : {

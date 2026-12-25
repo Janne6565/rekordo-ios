@@ -30,10 +30,19 @@ enum CSV {
 }
 
 enum Ordering {
+    /// Best first, unrated last. Equal ratings stay in the order they came in, so nothing moves that need not.
+    static func byRating(_ copies: [Copy]) -> [Copy] {
+        copies.enumerated().sorted { a, b in
+            let x = a.element.rating ?? 0, y = b.element.rating ?? 0
+            return x == y ? a.offset < b.offset : x > y
+        }.map(\.element)
+    }
+
     static func copies(_ copies: [Copy], _ sort: LibrarySort, release: (Copy) -> Release?) -> [Copy] {
         func byAge(_ a: Copy, _ b: Copy) -> Bool { a.createdAt > b.createdAt }
         switch sort {
         case .added: return copies.sorted(by: byAge)
+        case .rating: return byRating(copies.sorted(by: byAge))
         case .manual:
             return copies.sorted { a, b in
                 switch (a.sortIndex, b.sortIndex) {

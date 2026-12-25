@@ -18,7 +18,7 @@ struct UploadRefusal: Equatable {
     var at: Int
 }
 
-enum LibrarySort: String, CaseIterable { case added = "ADDED_DESC", artist = "ARTIST_ASC", year = "YEAR_DESC", manual = "MANUAL" }
+enum LibrarySort: String, CaseIterable { case added = "ADDED_DESC", artist = "ARTIST_ASC", year = "YEAR_DESC", rating = "RATING_DESC", manual = "MANUAL" }
 enum WishSort: String, CaseIterable { case newest = "NEWEST", oldest = "OLDEST", artist = "ARTIST", title = "TITLE", manual = "MANUAL" }
 
 /// The same keys the earlier app wrote, so nothing somebody set has to be set again.
@@ -66,6 +66,11 @@ extension LocalStore {
     var syncEnabled: Bool { setting("syncEnabled") != "false" }
     var lastSyncedAt: Int? { setting("lastSyncedAt").flatMap(Int.init) }
     var librarySort: LibrarySort { setting("librarySort").flatMap(LibrarySort.init) ?? .added }
+    /// What the shelf was sorted by before the rating, which keeps deciding among equal ratings.
+    var librarySortBase: LibrarySort {
+        let base = setting("librarySortBase").flatMap(LibrarySort.init) ?? .added
+        return base == .rating ? .added : base
+    }
     var wishlistSort: WishSort { setting("wishlistSort").flatMap(WishSort.init) ?? .newest }
     var defaultCurrency: String { setting("defaultCurrency").flatMap(Currency.init)?.rawValue ?? "EUR" }
     func documentLanguage(_ ui: String) -> String {

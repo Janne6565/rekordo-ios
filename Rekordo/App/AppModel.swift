@@ -42,6 +42,7 @@ final class AppModel {
     private(set) var gap = CatalogueGap()
     private(set) var lastSyncedAt: Int?
     var librarySort: LibrarySort = .added
+    private var librarySortBase: LibrarySort = .added
     var wishSort: WishSort = .newest
 
     var session: SessionState = .restoring
@@ -82,7 +83,7 @@ final class AppModel {
         self.store = store
         clock = DeviceClock(store: store)
         engine = SyncEngine(store: store, clock: clock)
-        librarySort = store.librarySort
+        (librarySort, librarySortBase) = (store.librarySort, store.librarySortBase)
         wishSort = store.wishlistSort
         lastSyncedAt = store.lastSyncedAt
         reload()
@@ -110,7 +111,10 @@ final class AppModel {
     }
     func copy(_ id: String) -> Copy? { copies.first { $0.id == id } }
     func wish(_ id: String) -> Wish? { wishes.first { $0.id == id } }
-    var sortedCopies: [Copy] { Ordering.copies(copies, librarySort, release: release) }
+    var sortedCopies: [Copy] {
+        guard librarySort == .rating else { return Ordering.copies(copies, librarySort, release: release) }
+        return Ordering.byRating(Ordering.copies(copies, librarySortBase, release: release))
+    }
     var sortedWishes: [Wish] { Ordering.wishes(wishes, wishSort) }
 
     /// The pictures to try for a copy, best first.
@@ -592,7 +596,11 @@ final class AppModel {
         tab = .wishlist
         wishPath = [id]
     }
-    func sort(copies sort: LibrarySort) { librarySort = sort; store.set("librarySort", sort.rawValue) }
+    func sort(copies sort: LibrarySort) {
+        if sort == .rating, librarySort != .rating { librarySortBase = librarySort; store.set("librarySortBase", librarySort.rawValue) }
+        librarySort = sort
+        store.set("librarySort", sort.rawValue)
+    }
     func sort(wishes sort: WishSort) { wishSort = sort; store.set("wishlistSort", sort.rawValue) }
 
     func search(_ term: String = "", for destination: AddDestination = .shelf) {

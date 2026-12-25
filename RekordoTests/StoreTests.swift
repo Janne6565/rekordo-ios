@@ -11,6 +11,12 @@ struct StoreTests {
         return url
     }
 
+    @Test func ratingMovesOnlyWhatItMust() {
+        let clock = testClock()
+        let shelf = [("a", nil), ("b", 3), ("c", 5), ("d", 3), ("e", nil), ("f", 5)].map { id, rating in makeCopy(id, clock) { $0.rating = rating } }
+        #expect(Ordering.byRating(shelf).map(\.id) == ["c", "f", "b", "d", "a", "e"])
+    }
+
     @Test func recordsSurviveARoundTrip() throws {
         let store = try temporaryStore(), clock = testClock()
         let copy = makeCopy("a", clock) {
