@@ -38,7 +38,7 @@ extension Copy {
                   condition: d.str("condition").flatMap(Condition.init), sleeveCondition: d.str("sleeveCondition").flatMap(Condition.init),
                   catalogArt: d.str("catalogArt").flatMap(CatalogArt.init) ?? .auto, pricePaidCents: d.int("pricePaidCents"),
                   currency: currency, purchasedOn: d.str("purchasedOn"), purchasedAt: d.str("purchasedAt"),
-                  notes: d.str("notes"), notesConflict: d.str("notesConflict"), rating: d.int("rating"),
+                  notes: d.str("notes"), notesConflict: d.str("notesConflict"), rating: d.double("rating"),
                   hidden: d.bool("hidden") ?? false, sortIndex: d.int("sortIndex"), createdAt: createdAt,
                   deletedAt: d.int("deletedAt"), fieldClocks: clocks)
     }

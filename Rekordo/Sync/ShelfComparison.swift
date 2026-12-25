@@ -3,15 +3,17 @@ import Foundation
 enum ShelfSide: Hashable { case local, account }
 
 enum FieldValue: Equatable, Hashable {
-    case text(String?), number(Int?)
+    case text(String?), number(Int?), rating(Double?)
     var isBlank: Bool {
         switch self {
         case .text(let s): s?.trimmed.isEmpty ?? true
         case .number(let n): n == nil
+        case .rating(let r): r == nil
         }
     }
     var text: String? { if case .text(let s) = self { s } else { nil } }
     var number: Int? { if case .number(let n) = self { n } else { nil } }
+    var rating: Double? { if case .rating(let r) = self { r } else { nil } }
 }
 
 /// The fields worth asking somebody about. Everything else follows the later stamp.
@@ -22,7 +24,7 @@ enum ReviewField: String, CaseIterable {
 
     func value(_ c: Copy) -> FieldValue {
         switch self {
-        case .rating: .number(c.rating)
+        case .rating: .rating(c.rating)
         case .notes: .text(c.notes)
         case .condition: .text(c.condition?.rawValue)
         case .sleeveCondition: .text(c.sleeveCondition?.rawValue)
@@ -35,7 +37,7 @@ enum ReviewField: String, CaseIterable {
 
     func apply(_ value: FieldValue, to c: inout Copy) {
         switch self {
-        case .rating: c.rating = value.number
+        case .rating: c.rating = value.rating
         case .notes: c.notes = value.text
         case .condition: c.condition = value.text.flatMap(Condition.init)
         case .sleeveCondition: c.sleeveCondition = value.text.flatMap(Condition.init)
@@ -51,7 +53,7 @@ enum ReviewField: String, CaseIterable {
     func describe(_ value: FieldValue, currency: String = "EUR") -> String {
         guard !value.isBlank else { return L("conflict.emptyValue") }
         switch self {
-        case .rating: return stars(value.number ?? 0)
+        case .rating: return Rating.stars(value.rating ?? 0)
         case .condition, .sleeveCondition: return value.text.flatMap(Condition.init)?.label ?? value.text ?? ""
         case .desiredFormat: return value.text.flatMap(Format.init)?.label ?? ""
         case .pricePaidCents: return Money.display(value.number ?? 0, currency, fraction: true)
@@ -59,7 +61,6 @@ enum ReviewField: String, CaseIterable {
         case .notes, .note: return value.text ?? ""
         }
     }
-    private func stars(_ n: Int) -> String { String(repeating: "★", count: min(5, n)) + String(repeating: "☆", count: max(0, 5 - n)) }
 }
 
 struct EntryLabel: Equatable {

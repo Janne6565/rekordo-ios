@@ -65,7 +65,7 @@ struct SharedItem: Identifiable, Equatable, Hashable {
     var previewPhotoId: String?
     var condition: Condition?
     var sleeveCondition: Condition?
-    var rating: Int?
+    var rating: Double?
     var pricePaidCents: Int?
     var currency: String?
     var occurredAt: Date?
@@ -79,7 +79,7 @@ struct SharedItem: Identifiable, Equatable, Hashable {
         (coverArtUrl, previewPhotoId) = (d.str("coverArtUrl"), d.str("previewPhotoId"))
         condition = d.str("condition").flatMap(Condition.init)
         sleeveCondition = d.str("sleeveCondition").flatMap(Condition.init)
-        (rating, pricePaidCents, currency) = (d.int("rating"), d.int("pricePaidCents"), d.str("currency"))
+        (rating, pricePaidCents, currency) = (d.double("rating"), d.int("pricePaidCents"), d.str("currency"))
         occurredAt = d.str("occurredAt").flatMap(ISO.date)
         self.isWish = isWish
     }
