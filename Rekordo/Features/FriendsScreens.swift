@@ -508,7 +508,7 @@ struct ProfileScreen: View {
                             .padding(.bottom, 6)
                         Text(item.title).font(.footnote.weight(.semibold))
                         Text(item.artistName).font(.caption).foregroundStyle(Color.inkMuted)
-                        if let rating = item.rating { Text(String(repeating: "★", count: rating)).font(.caption2).foregroundStyle(Color.accent) }
+                        StarLine(rating: item.rating)
                         if prices, let paid = item.pricePaidCents { Text(Money.display(paid, item.currency ?? "EUR")).font(.caption).foregroundStyle(Color.inkMuted) }
                     }
                     .lineLimit(1)

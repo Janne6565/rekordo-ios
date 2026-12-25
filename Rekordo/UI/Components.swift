@@ -128,6 +128,19 @@ struct ChipLabel: View {
     }
 }
 
+/// A rating to read. Nothing at all without one: hollow stars all over a shelf read as homework.
+struct StarLine: View {
+    var rating: Int?
+    var body: some View {
+        if let rating, rating > 0 {
+            HStack(spacing: 1.5) {
+                ForEach(1...5, id: \.self) { Image(systemName: "star.fill").foregroundStyle($0 <= rating ? Color.accent : .ink.opacity(0.2)) }
+            }
+            .font(.system(size: 9)).padding(.top, 3).accessibilityHidden(true)
+        }
+    }
+}
+
 /// Five stars. Tapping the lit one again takes the rating off.
 struct StarPicker: View {
     @Binding var rating: Int?

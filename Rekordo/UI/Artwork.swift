@@ -1,5 +1,6 @@
 import SwiftUI
 import ImageIO
+import CryptoKit
 import OSLog
 
 enum Log {
@@ -32,22 +33,30 @@ actor ImageStore {
     }()
     private let session: URLSession
     private var running: [String: Task<UIImage?, Never>] = [:]
+    /// One download for a picture, however many sizes of it are wanted at once.
+    private var arriving: [URL: Task<Data?, Never>] = [:]
+    /// Files of our own rather than the system's cache, which drops answers that came by way of a
+    /// redirect. The Cover Art Archive sends two and takes seconds, so asking it once has to do.
+    private let covers = URL.cachesDirectory.appending(path: "cover-files")
     private let sharedFolder = URL.cachesDirectory.appending(path: "shared-covers")
 
     init() {
         let configuration = URLSessionConfiguration.default
-        configuration.urlCache = URLCache(memoryCapacity: 8 << 20, diskCapacity: 600 << 20, directory: .cachesDirectory.appending(path: "covers"))
-        configuration.requestCachePolicy = .returnCacheDataElseLoad
-        configuration.timeoutIntervalForRequest = 20
+        configuration.urlCache = nil
+        configuration.timeoutIntervalForRequest = 30
         configuration.httpMaximumConnectionsPerHost = 6
         session = URLSession(configuration: configuration)
-        try? FileManager.default.createDirectory(at: sharedFolder, withIntermediateDirectories: true)
+        for folder in [sharedFolder, covers] { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
     }
 
     private static func key(_ source: ArtSource, _ pixels: Int) -> NSString { "\(pixels) \(source)" as NSString }
 
     /// What is already in memory, for the first frame of a cell.
     nonisolated static func ready(_ source: ArtSource, _ pixels: Int) -> UIImage? { memory.object(forKey: key(source, pixels)) }
+    /// The same picture at another size, to look at until the right one is there.
+    nonisolated static func nearly(_ source: ArtSource) -> UIImage? { sizes.reversed().lazy.compactMap { ready(source, $0) }.first }
+    /// A few sizes only, so the same cover is not decoded once for every layout.
+    static let sizes = [120, 240, 400, 800, 1300, 1600]
 
     func image(_ source: ArtSource, _ pixels: Int) async -> UIImage? {
         let key = Self.key(source, pixels)
@@ -68,14 +77,53 @@ actor ImageStore {
         switch source {
         case .file(let url): return try? Data(contentsOf: url)
         case .remote(let url):
-            guard let (data, response) = try? await session.data(from: url), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
-            return data
+            return await cover(url)
         case .shared(let id):
             let file = sharedFolder.appending(path: id)
             if let held = try? Data(contentsOf: file) { return held }
             guard let data = try? await FriendsAPI.photo(id) else { return nil }
             try? data.write(to: file)
             return data
+        }
+    }
+
+    private func file(_ url: URL) -> URL {
+        covers.appending(path: SHA256.hash(data: Data(url.absoluteString.utf8)).map { String(format: "%02x", $0) }.joined())
+    }
+
+    private func cover(_ url: URL, ahead: Bool = false) async -> Data? {
+        let file = file(url)
+        if let held = try? Data(contentsOf: file) { return held }
+        // One fetched ahead may have been refused the mobile network, which says nothing about this one.
+        if let task = arriving[url], let data = await task.value { return data }
+        if let held = try? Data(contentsOf: file) { return held }
+        let session = session
+        let task = Task.detached(priority: ahead ? .utility : .userInitiated) { () -> Data? in
+            var request = URLRequest(url: url)
+            request.allowsExpensiveNetworkAccess = !ahead
+            request.allowsConstrainedNetworkAccess = !ahead
+            guard let (data, response) = try? await session.data(for: request), (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+            // Only what is a picture, or an error page would be the cover for good.
+            guard let picture = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(picture) > 0 else { return nil }
+            try? data.write(to: file, options: .atomic)
+            return data
+        }
+        arriving[url] = task
+        let data = await task.value
+        if arriving[url] == task { arriving[url] = nil }
+        return data
+    }
+
+    /// Brings down what is not here yet, a few at a time and never over a mobile connection.
+    func fetchAhead(_ sources: [ArtSource]) async {
+        let wanted = sources.compactMap { if case .remote(let url) = $0 { url } else { nil } }.uniqued
+            .filter { !FileManager.default.fileExists(atPath: file($0).path) }
+        await withTaskGroup(of: Void.self) { group in
+            for (at, url) in wanted.enumerated() {
+                if at >= 4 { await group.next() }
+                if Task.isCancelled { return }
+                group.addTask { _ = await self.cover(url, ahead: true) }
+            }
         }
     }
 
@@ -99,15 +147,14 @@ struct Artwork<Ground: View>: View {
     @Environment(\.displayScale) private var scale
 
     private var pixels: Int {
-        // A few sizes only, so the same cover is not decoded once for every layout.
         let wanted = Int(points * scale)
-        return [120, 240, 400, 800, 1300].first { $0 >= wanted } ?? 1600
+        return ImageStore.sizes.first { $0 >= wanted } ?? 1600
     }
 
     var body: some View {
         ZStack {
             ground(missing || sources.isEmpty)
-            if let shown = image ?? sources.first.flatMap({ ImageStore.ready($0, pixels) }) {
+            if let shown = image ?? sources.first.flatMap({ ImageStore.ready($0, pixels) ?? ImageStore.nearly($0) }) {
                 Image(uiImage: shown).resizable().scaledToFill().transition(.opacity)
             }
         }

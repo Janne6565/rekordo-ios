@@ -57,6 +57,7 @@ struct LibraryScreen: View {
         .sheet(item: $second) { copy in if let release = model.release(copy) { AddSheet(release: release, pressingKnown: copy.releaseId != nil, prefer: copy.format(in: release)).modifier(CoverChild()) } }
         .removal(of: $removing)
         .onChange(of: model.copies) { if carried == nil { held = nil } }
+        .task(id: model.copies.count) { await ImageStore.shared.fetchAhead(model.sortedCopies.flatMap { model.art($0) }) }
         .task(id: model.user?.emailVerified) { if model.user?.emailVerified == false, model.store.claimOnce("confirmStripSeen") { confirmStrip = true } }
     }
 
@@ -213,10 +214,11 @@ struct CopyTile: View {
             SleeveMark(format: copy.format(in: release), sources: model.art(copy), title: release?.title).padding(.bottom, 6)
             Text(release?.title.nilIfEmpty ?? L("conflict.untitled")).font(.footnote.weight(.semibold))
             Text(release?.artistName ?? "").font(.caption).foregroundStyle(Color.inkMuted)
+            StarLine(rating: copy.rating)
         }
         .lineLimit(1).contentShape(.rect)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel([release?.title, release?.artistName, copy.format(in: release).label].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityLabel([release?.title, release?.artistName, copy.format(in: release).label, copy.rating.map { "\(L("detail.rating")) \($0)/5" }].compactMap { $0 }.joined(separator: ", "))
     }
 }
 
@@ -253,17 +255,24 @@ private struct FilterMenu: View {
             .font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).padding(.horizontal, 18)
             StarPicker(rating: $minRating, spacing: 46).padding(.horizontal, 12)
             Divider().padding(.horizontal, 18).padding(.vertical, 8)
-            HStack {
-                Text(L("library.sort")).font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted)
-                Spacer()
+            Text(L("library.sort")).font(.footnote.weight(.semibold)).foregroundStyle(Color.inkMuted).padding(.horizontal, 18)
+            Menu {
                 Picker(L("library.sort"), selection: .init(get: { model.librarySort }, set: { model.sort(copies: $0) })) {
                     ForEach(LibrarySort.allCases.filter { $0 != .manual || model.copies.contains { $0.sortIndex != nil } }, id: \.self) { Text(L("sort.\($0.rawValue)")).tag($0) }
                 }
-                .tint(.accent)
+            } label: {
+                HStack {
+                    Text(L("sort.\(model.librarySort.rawValue)")).lineLimit(1).minimumScaleFactor(0.8)
+                    Spacer()
+                    Image(systemName: "chevron.up.chevron.down").font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.accent)
+                }
+                .padding(.horizontal, 18).frame(minHeight: 42).contentShape(.rect)
             }
-            .padding(.leading, 18).padding(.trailing, 6)
+            .buttonStyle(.plain).accessibilityLabel(L("library.sort")).accessibilityValue(L("sort.\(model.librarySort.rawValue)"))
         }
-        .padding(.vertical, 14).frame(width: 262)
+        // Without its full height the popover cuts the first and last row off at its round corners.
+        .fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .padding(.top, 22).padding(.bottom, 12).frame(width: 270)
     }
     private func row(_ name: String, _ value: Format?, _ count: Int) -> some View {
         Button { format = value } label: {
