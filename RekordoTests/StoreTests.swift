@@ -11,6 +11,13 @@ struct StoreTests {
         return url
     }
 
+    @Test func oneRecordInTwoCatalogues() {
+        let shelf = Shelf(ids: ["mb-1"], names: [AlbumResults.name("USB", "Daughter (2)")])
+        #expect(shelf.has(Album(albumId: "applemusic:9", title: "USB - EP", artistName: "Daughter")))
+        #expect(shelf.has(Album(albumId: "mb-1", title: "Other", artistName: "Other")))
+        #expect(!shelf.has(Album(albumId: "applemusic:9", title: "USB (Deluxe)", artistName: "Daughter")))
+    }
+
     @Test func pressingAStar() {
         #expect(Rating.pressed(5, nil, last: nil) == 5)
         #expect(Rating.pressed(5, 5, last: 5) == 4.5)

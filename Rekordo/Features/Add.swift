@@ -72,12 +72,23 @@ struct SearchScreen: View {
             do { scanned = try await Catalogue.barcode(asked) } catch { if !Task.isCancelled { failed = true } }
             return
         }
-        async let people = Catalogue.artists(asked, limit: 8)
+        async let people = artists(asked)
         do {
             let albums = try await Catalogue.searchAlbums(asked)
             if !Task.isCancelled { withAnimation(.easeOut(duration: 0.18)) { results = AlbumResults(albums) } }
         } catch { if !Task.isCancelled { failed = true } }
-        do { let found = try await people; if !Task.isCancelled { artists = found } } catch { if !Task.isCancelled { artistsUnreachable = true } }
+        let found = await people
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: 0.18)) { artists = found ?? []; artistsUnreachable = found == nil }
+    }
+
+    /// Asked again quietly: the records are there already, and a catalogue having a bad moment is not a lost connection.
+    private func artists(_ asked: String) async -> [Artist]? {
+        for pause in [0, 2, 5] {
+            do { try await Task.sleep(for: .seconds(pause)) } catch { return nil }
+            if let found = try? await Catalogue.artists(asked, limit: 8) { return found }
+        }
+        return nil
     }
 
     // MARK: Before typing
@@ -164,7 +175,6 @@ struct SearchScreen: View {
     // MARK: Results
 
     @ViewBuilder private func textResults(_ found: AlbumResults) -> some View {
-        if artistsUnreachable { Text(L("artists.unreachable")).font(.footnote).foregroundStyle(Color.inkMuted) }
         if !artists.isEmpty {
             VStack(spacing: 8) {
                 Heading(L("artists.heading"))
@@ -189,6 +199,7 @@ struct SearchScreen: View {
         if found.records.isEmpty && found.singles.isEmpty && artists.isEmpty {
             VStack(spacing: 5) { Text(L("add.nothingFound")).font(.title3.weight(.semibold)); Text(L("add.noResults")).font(.subheadline).foregroundStyle(Color.inkMuted) }.padding(.top, 70)
         }
+        if artistsUnreachable { Text(L("add.artistsUnavailable")).font(.footnote).foregroundStyle(Color.inkMuted) }
         Button(L("scan.search.notHere")) { typing = true }.font(.subheadline.weight(.semibold)).frame(minHeight: 48)
     }
 
@@ -263,7 +274,7 @@ private struct RecordRow: View {
     @State private var open = false
     var body: some View {
         let album = group.album
-        let mine = model.copies.filter { model.album(of: $0) == album.albumId }, wish = model.wishes.first { $0.albumId == album.albumId }
+        let mine = model.copies(of: album), wish = model.wish(for: album)
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 if let copy = mine.first { model.record = RecordRoute(id: copy.id, order: mine.map(\.id)) } else if let wish { model.show(wish: wish.id) } else { add(album) }

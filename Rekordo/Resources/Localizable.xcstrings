@@ -1549,6 +1549,23 @@
         }
       }
     },
+    "add.artistsUnavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Künstler gerade nicht verfügbar"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artists are not available right now"
+          }
+        }
+      }
+    },
     "add.add" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2898,13 +2915,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lädt · 1 Anfrage / Sekunde"
+            "value" : "Lädt"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading · 1 request / second"
+            "value" : "Loading"
           }
         }
       }

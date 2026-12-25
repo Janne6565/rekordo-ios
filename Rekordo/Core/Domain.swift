@@ -73,7 +73,8 @@ struct Artist: Identifiable, Equatable, Hashable {
     var id: String { mbid }
     var subtitle: String {
         let years = beganIn.map { "\($0.prefix(4))–\(endedIn.map { String($0.prefix(4)) } ?? "")" }
-        return [type, country, years].compactMap { $0?.trimmed.nilIfEmpty }.joined(separator: " · ")
+        let known = [type, country, years].compactMap { $0?.trimmed.nilIfEmpty }.joined(separator: " · ")
+        return known.nilIfEmpty ?? disambiguation
     }
 }
 

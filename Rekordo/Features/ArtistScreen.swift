@@ -16,12 +16,12 @@ struct ArtistScreen: View {
     enum Ownership: String, CaseIterable { case all = "ALL", owned = "OWNED", wished = "WISHED", neither = "NEITHER" }
     private static let main = ["Album", "EP"], rest = ["Single", "Broadcast", "Other"]
 
-    private var owned: Set<String> { model.ownedAlbums }
-    private var wished: Set<String> { Set(model.wishes.map(\.albumId)) }
-    private func mark(_ album: Album, _ owned: Set<String>, _ wished: Set<String>) -> Ownership { owned.contains(album.albumId) ? .owned : wished.contains(album.albumId) ? .wished : .neither }
+    private var owned: Shelf { model.ownedShelf }
+    private var wished: Shelf { model.wishedShelf }
+    private func mark(_ album: Album, _ owned: Shelf, _ wished: Shelf) -> Ownership { owned.has(album) ? .owned : wished.has(album) ? .wished : .neither }
     private var loaded: [Album] { (Self.main + (restOpen || finder.on ? Self.rest : [])).flatMap { albums[$0] ?? [] } }
 
-    private func groups(_ owned: Set<String>, _ wished: Set<String>) -> [FacetGroup<Album>] {
+    private func groups(_ owned: Shelf, _ wished: Shelf) -> [FacetGroup<Album>] {
         let decades = Set(loaded.compactMap(\.year).map { $0 / 10 * 10 }).sorted()
         return [
             .init(title: L("finder.onShelf"), facets: [Ownership.owned, .wished, .neither].map { which in .init(id: "o:\(which.rawValue)", group: "own", name: L("artists.own.\(which.rawValue)")) { mark($0, owned, wished) == which } }),
@@ -64,7 +64,7 @@ struct ArtistScreen: View {
         }
     }
 
-    @ViewBuilder private func discography(_ owned: Set<String>, _ wished: Set<String>) -> some View {
+    @ViewBuilder private func discography(_ owned: Shelf, _ wished: Shelf) -> some View {
         VStack(alignment: .leading, spacing: 28) {
             ForEach(Self.main + (restOpen ? Self.rest : []), id: \.self) { type in
                 let listed = albums[type]?.filter { show == .all || mark($0, owned, wished) == show }
@@ -108,15 +108,15 @@ struct ArtistScreen: View {
     private func tap(_ album: Album, _ mark: Ownership) {
         switch mark {
         case .owned:
-            let mine = model.copies.filter { model.album(of: $0) == album.albumId }
+            let mine = model.copies(of: album)
             if let first = mine.first { model.record = nil; Task { model.record = RecordRoute(id: first.id, order: mine.map(\.id)) } }
-        case .wished: if let wish = model.wishes.first(where: { $0.albumId == album.albumId }) { model.record = nil; model.show(wish: wish.id) }
+        case .wished: if let wish = model.wish(for: album) { model.record = nil; model.show(wish: wish.id) }
         default: adding = Adding(release: album.asRelease, pressingKnown: false)
         }
     }
 
     private func subtitle(_ album: Album, _ mark: Ownership) -> String {
-        let grade = mark == .owned ? model.copies.first { model.album(of: $0) == album.albumId }?.condition : nil
+        let grade = mark == .owned ? model.copies(of: album).first?.condition : nil
         let state: String? = switch mark {
         case .owned: grade.map { L("artists.yoursGraded", ["grade": $0.short]) } ?? L("artists.yours")
         case .wished: L("artists.onWishlist")
@@ -142,13 +142,13 @@ struct ArtistScreen: View {
     }
 
     private func sleeve(_ album: Album, _ mark: Ownership, _ points: Double) -> some View {
-        let copy = mark == .owned ? model.copies.first { model.album(of: $0) == album.albumId } : nil
-        let wish = mark == .wished ? model.wishes.first { $0.albumId == album.albumId } : nil
+        let copy = mark == .owned ? model.copies(of: album).first : nil
+        let wish = mark == .wished ? model.wish(for: album) : nil
         return SleeveMark(format: copy.map { $0.format(in: model.release($0)) } ?? wish?.desiredFormat ?? .other,
                           sources: (copy.map { model.art($0) } ?? []) + [album.coverUrl(points: points).flatMap(ArtSource.init)].compactMap { $0 }, title: album.title, wished: wish != nil, anyFormat: wish?.desiredFormat == nil)
     }
 
-    @ViewBuilder private func finding(_ owned: Set<String>, _ wished: Set<String>) -> some View {
+    @ViewBuilder private func finding(_ owned: Shelf, _ wished: Shelf) -> some View {
         let groups = groups(owned, wished), words = finder.words
         let found = finder.narrowed(loaded, groups).filter { Seek.says("\($0.title) \($0.year.map(String.init) ?? "")", words) }
         LazyVStack(alignment: .leading, spacing: 0) {

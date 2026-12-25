@@ -138,6 +138,26 @@ final class AppModel {
         return copies.filter { $0.id != copy.id && self.album(of: $0) == album }
     }
     var ownedAlbums: Set<String> { Set(copies.compactMap(album)) }
+    /// By id, or by artist and title: the same record has another id in each catalogue.
+    func copies(of album: Album) -> [Copy] {
+        let name = album.name
+        return copies.filter { self.album(of: $0) == album.albumId || release($0).map { self.name($0.title, $0.artistName) } == name }
+    }
+    func wish(for album: Album) -> Wish? {
+        let name = album.name
+        return wishes.first { $0.albumId == album.albumId } ?? wishes.first { self.name($0.title, $0.artistName) == name }
+    }
+    /// Everything `Shelf.has` needs to answer for a whole discography at once.
+    var ownedShelf: Shelf { Shelf(ids: ownedAlbums, names: Set(copies.compactMap(release).map { name($0.title, $0.artistName) })) }
+    var wishedShelf: Shelf { Shelf(ids: Set(wishes.map(\.albumId)), names: Set(wishes.map { name($0.title, $0.artistName) })) }
+    @ObservationIgnored private var names: [String: String] = [:]
+    private func name(_ title: String, _ artist: String) -> String {
+        let key = artist + "\0" + title
+        if let known = names[key] { return known }
+        let name = AlbumResults.name(title, artist)
+        names[key] = name
+        return name
+    }
     func ownedCopy(release id: String) -> Copy? { copies.last { $0.releaseId == id } }
 
     // MARK: Editing

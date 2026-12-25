@@ -31,6 +31,10 @@ struct AlbumResults: Equatable {
     static func isSingleOrEp(_ title: String) -> Bool { title.contains(/\s[-–]\s(single|ep)\s*$/.ignoresCase()) || title.trimmed.contains(/\sEP$/) }
     static func editionLabel(_ album: Album) -> String { album.title.firstMatch(of: suffix).map { String($0.1).trimmed }?.nilIfEmpty ?? album.title }
     private static func withoutSuffix(_ title: String) -> String { title.replacing(suffix, with: "") }
+    /// The record whatever the catalogue calls it: "USB - EP" and "USB" are one, "Daughter (2)" is Discogs counting.
+    static func name(_ title: String, _ artist: String) -> String {
+        normal(artist.replacing(/\s\(\d+\)$/, with: "")) + "\0" + normal(title.replacing(/\s[-–]\s(single|ep)\s*$/.ignoresCase(), with: ""))
+    }
     private static func normal(_ text: String) -> String {
         // Letters of every alphabet count, so two records in the same script are not taken for one.
         let quotes: Set<Character> = ["‘", "’", "“", "”"]
@@ -39,10 +43,16 @@ struct AlbumResults: Equatable {
 }
 
 extension Album {
+    var name: String { AlbumResults.name(title, artistName) }
     /// An album nobody has chosen a pressing of yet.
     var asRelease: Release {
         Release(id: albumId, albumId: albumId, title: title, artistName: artistName, year: year, format: .other, coverArtUrl: coverUrl(points: 300), cachedAt: nowMs())
     }
+}
+
+struct Shelf: Equatable {
+    var ids: Set<String>, names: Set<String>
+    func has(_ album: Album) -> Bool { ids.contains(album.albumId) || names.contains(album.name) }
 }
 
 enum Pressings {
