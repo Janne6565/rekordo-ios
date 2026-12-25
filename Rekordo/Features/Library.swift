@@ -88,7 +88,7 @@ struct LibraryScreen: View {
                     .contextMenu { menu(copy) } preview: { TilePreview(copy: copy).environment(model) }
                     .onDrag {
                         if !filtered && !showingArrived { (carried, held) = (copy.id, rows) }
-                        return NSItemProvider(object: copy.id as NSString)
+                        return CarriedItem(copy.id) { settle(copy.id) }
                     }
                     .onDrop(of: [.text], delegate: Reorder(target: copy.id, carried: $carried, held: $held) { model.arrange(copies: $0) })
                     .accessibilityActions { arrangeActions(copy) }
@@ -97,6 +97,14 @@ struct LibraryScreen: View {
         .padding(.horizontal, 16).padding(.bottom, 24)
         .animation(.snappy(duration: 0.28), value: rows.map(\.id))
         .sensoryFeedback(.selection, trigger: held?.map(\.id))
+    }
+
+    /// Let go between two sleeves or outside the grid there is no drop, and the order still counts.
+    private func settle(_ id: String) {
+        guard carried == id else { return }
+        let order = held
+        (carried, held) = (nil, nil)
+        if let order, order.map(\.id) != model.sortedCopies.map(\.id) { model.arrange(copies: order) }
     }
 
     @ViewBuilder private func arrangeActions(_ copy: Copy) -> some View {
@@ -160,6 +168,17 @@ struct LibraryScreen: View {
             .menuStyle(.button).buttonStyle(.glassProminent).buttonBorderShape(.circle).tint(.accent)
         }
     }
+}
+
+/// The system lets go of this when the drag is over, however it ended. Before iOS 27 nothing else says so.
+private final class CarriedItem: NSItemProvider, @unchecked Sendable {
+    private let ended: @MainActor () -> Void
+    init(_ id: String, ended: @escaping @MainActor () -> Void) {
+        self.ended = ended
+        super.init()
+        registerObject(id as NSString, visibility: .ownProcess)
+    }
+    deinit { let ended = ended; DispatchQueue.main.async { MainActor.assumeIsolated { ended() } } }
 }
 
 /// Moves things out of the way while one is carried over them.

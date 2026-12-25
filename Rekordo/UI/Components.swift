@@ -254,6 +254,8 @@ extension View {
                     if !subtitle.isEmpty { Text(subtitle).font(.footnote).foregroundStyle(Color.inkMuted).lineLimit(1) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // The bar has a fixed height and its buttons do not make room for a longer title.
+                .dynamicTypeSize(...DynamicTypeSize.large)
             }
         }
     }

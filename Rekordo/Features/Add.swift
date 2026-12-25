@@ -493,11 +493,14 @@ struct ManualSheet: View {
             .navigationTitle(L("manual.heading")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel"), systemImage: "xmark") { dismiss() } } }
             .safeAreaBar(edge: .bottom) {
-                HStack(spacing: 10) {
-                    BigButton(title: L("nav.wishlist"), symbol: "heart", role: prefersWishlist ? .primary : .quiet) { save(.wishlist) }
-                    BigButton(title: L("scan.shelf"), symbol: "books.vertical", role: prefersWishlist ? .quiet : .primary) { save(.shelf) }
+                // On a small phone the keyboard leaves room for the field or the buttons, not both.
+                if focus == nil || UIScreen.main.bounds.height > 750 {
+                    HStack(spacing: 10) {
+                        BigButton(title: L("nav.wishlist"), symbol: "heart", role: prefersWishlist ? .primary : .quiet) { save(.wishlist) }
+                        BigButton(title: L("scan.shelf"), symbol: "books.vertical", role: prefersWishlist ? .quiet : .primary) { save(.shelf) }
+                    }
+                    .disabled(!ready).padding(.horizontal, 16).padding(.vertical, 10)
                 }
-                .disabled(!ready).padding(.horizontal, 16).padding(.vertical, 10)
             }
         }
         .interactiveDismissDisabled(ready)

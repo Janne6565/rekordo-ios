@@ -21,7 +21,7 @@ struct ReviewScreen: View {
                     Text(L("scan.fromThisCrate", count: crate.kept.count)).font(.recordTitle).accessibilityAddTraits(.isHeader)
                     Text(L("scan.reviewBody", ["shelf": shelf, "wishlist": wishes])).font(.callout).foregroundStyle(Color.inkMuted)
                 }
-                .listRowBackground(Color.clear).listRowInsets(.init(top: 0, leading: 4, bottom: 4, trailing: 4))
+                .listRowBackground(Color.clear).listRowInsets(.init(top: 8, leading: 4, bottom: 4, trailing: 4))
                 Section {
                     ForEach($crate.kept) { $scan in
                         row($scan).swipeActions { Button(L("scan.remove"), systemImage: "trash", role: .destructive) { drop(scan) }.tint(.remove) }
