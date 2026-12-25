@@ -285,12 +285,14 @@ private struct ShareSheet: UIViewControllerRepresentable {
 /// Once the title has scrolled away nothing else keeps the rows off the clock.
 private struct StatusScrim: View {
     let ground: Color
-    private var inset: CGFloat {
-        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 0
-    }
+    @State private var inset: CGFloat = 0
     var body: some View {
         LinearGradient(stops: [.init(color: ground, location: 0.7), .init(color: ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
             .frame(height: inset).frame(maxHeight: .infinity, alignment: .top)
             .ignoresSafeArea(edges: .top).allowsHitTesting(false).accessibilityHidden(true)
+            // Not in the body: asking the window for its insets lays it out, which aborts a first layout already running.
+            .onGeometryChange(for: CGSize.self, of: \.size) { _ in
+                Task { inset = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 0 }
+            }
     }
 }
