@@ -126,11 +126,11 @@ struct SharingSettings: Equatable {
     var handleChangesRemaining: Int?
     init(json d: JSONObject) {
         handle = d.str("handle")?.nilIfEmpty
-        findable = d.bool("findable") ?? false
-        collection = d.str("collectionVisibility").flatMap(Visibility.init) ?? .onlyMe
-        wishlist = d.str("wishlistVisibility").flatMap(Visibility.init) ?? .onlyMe
+        findable = d.bool("findable") ?? true
+        collection = d.str("collectionVisibility").flatMap(Visibility.init) ?? .friends
+        wishlist = d.str("wishlistVisibility").flatMap(Visibility.init) ?? .friends
         prices = d.bool("pricesPublic") ?? false
-        ratings = d.bool("ratingsShared") ?? false
+        ratings = d.bool("ratingsShared") ?? true
         handleChangesRemaining = d.int("handleChangesRemaining")
     }
     var json: JSONObject {

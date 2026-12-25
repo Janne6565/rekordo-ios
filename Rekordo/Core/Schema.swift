@@ -37,6 +37,7 @@ enum Schema {
                 CREATE TABLE IF NOT EXISTS photos (\(photoColumns));
                 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS copyOrigins (id TEXT PRIMARY KEY NOT NULL, origin TEXT NOT NULL);
+                CREATE TABLE IF NOT EXISTS tracklists (releaseId TEXT PRIMARY KEY NOT NULL, body TEXT NOT NULL);
                 """)
             let hadAlbum = try db.columns("copies")["albumId"] != nil
             try add(db, "copies", [

@@ -125,10 +125,11 @@ enum AuthAPI {
         _ = try await api.data("/api/v1/auth/me", method: "DELETE")
         await api.forget()
     }
-    static func uploadAvatar(_ data: Data, crop: CGRect, progress: @escaping @MainActor @Sendable (Int64, Int64) -> Void) async throws {
+    static func uploadAvatar(_ data: Data, crop: CGRect, progress: @escaping @MainActor @Sendable (Int64, Int64) -> Void) async throws -> String? {
         let square = [("x", crop.minX), ("y", crop.minY), ("size", crop.width)].map { ($0.0, String(Int($0.1.rounded()))) }
-        let (status, _) = try await api.upload("/api/v1/avatar", fields: square, file: data, fileName: "avatar.jpg", contentType: "image/jpeg", progress: progress)
+        let (status, answer) = try await api.upload("/api/v1/avatar", fields: square, file: data, fileName: "avatar.jpg", contentType: "image/jpeg", progress: progress)
         guard (200..<300).contains(status) else { throw HTTPError(status: status, path: "/api/v1/avatar") }
+        return answer.str("url")
     }
     static func removeAvatar() async throws { _ = try await api.data("/api/v1/avatar", method: "DELETE") }
 }

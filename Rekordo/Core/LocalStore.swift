@@ -170,6 +170,21 @@ final class LocalStore: @unchecked Sendable {
     }
     func deletePhotoBytes(_ id: String) { try? FileManager.default.removeItem(at: photoURL(id)) }
 
+    // MARK: Tracklists
+
+    /// Kept once read, so they open without a connection and can be searched.
+    func tracklist(_ releaseId: String) -> Tracklist? {
+        (read("SELECT body FROM tracklists WHERE releaseId = ?", [releaseId]).first?["body"] as? String).flatMap { JSON.parse($0) as? JSONObject }.map(Tracklist.init)
+    }
+    func tracklists() -> [String: Tracklist] {
+        read("SELECT releaseId, body FROM tracklists").reduce(into: [:]) { out, row in
+            if let id = row["releaseId"] as? String, let body = (row["body"] as? String).flatMap({ JSON.parse($0) as? JSONObject }) { out[id] = Tracklist(json: body) }
+        }
+    }
+    func keepTracklist(_ releaseId: String, _ body: JSONObject) {
+        try? db.run("INSERT OR REPLACE INTO tracklists (releaseId, body) VALUES (?, ?)", [releaseId, JSON.string(body)])
+    }
+
     // MARK: Where a copy came from
 
     func rememberOrigins(_ ids: [String], _ origin: CopyOrigin) {

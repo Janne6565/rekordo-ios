@@ -47,9 +47,7 @@ enum Catalogue {
         }
         return out
     }
-    static func tracklist(_ releaseId: String) async throws -> Tracklist {
-        Tracklist(json: try await object("/api/v1/metadata/releases/\(releaseId.urlEncoded)/tracks"))
-    }
+    static func tracklist(_ releaseId: String) async throws -> JSONObject { try await object("/api/v1/metadata/releases/\(releaseId.urlEncoded)/tracks") }
 }
 
 struct Track: Equatable, Hashable { var number: String; var title: String; var lengthMs: Int?; var artistName: String? }
