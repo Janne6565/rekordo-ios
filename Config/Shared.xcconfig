@@ -1,0 +1,3 @@
+// Signing lives outside the repository. Copy Local.xcconfig.example to Local.xcconfig
+// and put your own team there; without it the app still builds for the simulator.
+#include? "Local.xcconfig"
