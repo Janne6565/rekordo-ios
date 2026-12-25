@@ -32,7 +32,7 @@ struct ReviewScreen: View {
             .scrollContentBackground(.hidden).page(.canvas)
             .overlay { if crate.kept.isEmpty { Text(L("scan.emptyCrate")).foregroundStyle(Color.inkMuted) } }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.close"), systemImage: "xmark") { dismiss() } } }
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaBar(edge: .bottom) {
                 HStack(spacing: 10) {
                     GlassButton(symbol: "barcode.viewfinder", label: L("scan.backToCamera")) { if let camera { camera() } else { model.cover = .scanner } }
                     BigButton(title: L("scan.saveAll", count: crate.kept.count)) { save() }.disabled(crate.kept.isEmpty)
@@ -129,7 +129,7 @@ private struct SavedPage: View {
             Button(L("scan.undoBatch"), role: .destructive) { undo(batch) }.foregroundStyle(Color.remove).listRowBackground(Color.surface)
         }
         .scrollContentBackground(.hidden).page(.canvas).navigationBarBackButtonHidden()
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             VStack(spacing: 8) {
                 if !named.isEmpty { BigButton(title: L("scan.saved.addDetails", count: named.count), role: .quiet) { detailing = named.first } }
                 BigButton(title: L("scan.done"), action: close)

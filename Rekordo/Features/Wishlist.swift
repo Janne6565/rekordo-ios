@@ -196,7 +196,7 @@ struct WishPage: View {
         .scrollDismissesKeyboard(.interactively)
         .page()
         .navigationBarTitleDisplayMode(.inline)
-        .safeAreaInset(edge: .bottom) {
+        .safeAreaBar(edge: .bottom) {
             if !writing { BigButton(title: L("wishlist.foundACopy"), symbol: "checkmark") { model.search("\(wish.title) \(wish.artistName)".trimmed) }.padding(.horizontal, 16).padding(.vertical, 10) }
         }
         .toolbar {

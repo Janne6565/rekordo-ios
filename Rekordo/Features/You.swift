@@ -45,7 +45,7 @@ struct YouScreen: View {
                 .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 40).frame(maxWidth: 640).frame(maxWidth: .infinity)
             }
             .page(.canvas)
-            .tabTitle(model.user == nil ? L("nav.you") : "")
+            .tabTitle(model.user == nil ? L("nav.you") : "", ground: .canvas)
             .refreshable { await model.refreshAccount(); await model.syncNow(); await load() }
             .navigationDestination(for: YouRoute.self) { route in
                 switch route {
@@ -63,6 +63,8 @@ struct YouScreen: View {
         .onChange(of: model.tab, initial: true) { read() }
         .onChange(of: model.youPath) { _, path in if path.isEmpty { read(); Task { await load() } } }
         .task(id: model.user?.id) { await load() }
+        // A sync can have taken photos up, which moves the storage line.
+        .onChange(of: model.lastSyncedAt) { Task { await load() } }
     }
 
     private func read() { (currency, syncOn, searches) = (model.store.defaultCurrency, model.store.syncEnabled, model.store.recentSearches.count) }

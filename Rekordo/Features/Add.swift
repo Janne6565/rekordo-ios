@@ -42,7 +42,7 @@ struct SearchScreen: View {
             }
             .scrollDismissesKeyboard(.immediately)
             .page(.canvas)
-            .tabTitle(L("nav.search"), model.searchScope == .wishlist ? L("addSheet.toYourWishlist") : "")
+            .tabTitle(L("nav.search"), model.searchScope == .wishlist ? L("addSheet.toYourWishlist") : "", ground: .canvas)
             .searchable(text: $term, prompt: L("add.searchPlaceholder"))
             .onSubmit(of: .search) { model.store.rememberSearch(query) }
             .autocorrectionDisabled()
@@ -103,6 +103,7 @@ struct SearchScreen: View {
                 Heading(L("add.onWishlist"))
                 Card { ForEach(model.sortedWishes.filter { !$0.title.isEmpty }.prefix(4)) { wish in Button { term = "\(wish.title) \(wish.artistName)".trimmed } label: { WishRow(wish: wish).padding(14) }.buttonStyle(PressStyle()) } }
             }
+            .task { await model.fetchWishCovers() }
         }
     }
 
@@ -361,7 +362,7 @@ struct AddSheet: View {
             .scrollBounceBehavior(.basedOnSize)
             .page(.canvas)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.close"), systemImage: "xmark") { dismiss() } } }
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaBar(edge: .bottom) {
                 HStack(spacing: 10) {
                     BigButton(title: L("nav.wishlist"), symbol: "heart", role: model.searchScope == .wishlist ? .primary : .quiet) { save(.wishlist) }
                     BigButton(title: mine.isEmpty ? L("scan.shelf") : L("scan.owned.addSecond"), symbol: "books.vertical", role: model.searchScope == .wishlist ? .quiet : .primary) { save(.shelf) }
@@ -491,7 +492,7 @@ struct ManualSheet: View {
             .page(.canvas)
             .navigationTitle(L("manual.heading")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel"), systemImage: "xmark") { dismiss() } } }
-            .safeAreaInset(edge: .bottom) {
+            .safeAreaBar(edge: .bottom) {
                 HStack(spacing: 10) {
                     BigButton(title: L("nav.wishlist"), symbol: "heart", role: prefersWishlist ? .primary : .quiet) { save(.wishlist) }
                     BigButton(title: L("scan.shelf"), symbol: "books.vertical", role: prefersWishlist ? .quiet : .primary) { save(.shelf) }

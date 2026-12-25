@@ -246,8 +246,8 @@ extension View {
     func page(_ color: Color = .paper) -> some View { background(color.ignoresSafeArea()) }
 
     /// The large title of a tab, in the record face. The bar draws its own only in the system font.
-    func tabTitle(_ title: String, _ subtitle: String = "") -> some View {
-        navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge).toolbar {
+    func tabTitle(_ title: String, _ subtitle: String = "", ground: Color = .paper) -> some View {
+        overlay(alignment: .top) { StatusScrim(ground: ground) }.navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge).toolbar {
             ToolbarItem(placement: .largeTitle) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(title).font(.record(34)).lineLimit(1).fixedSize().accessibilityAddTraits(.isHeader)
@@ -278,4 +278,17 @@ private struct ShareSheet: UIViewControllerRepresentable {
     var url: URL
     func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: [url], applicationActivities: nil) }
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}
+
+/// Once the title has scrolled away nothing else keeps the rows off the clock.
+private struct StatusScrim: View {
+    let ground: Color
+    private var inset: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 0
+    }
+    var body: some View {
+        LinearGradient(stops: [.init(color: ground, location: 0.7), .init(color: ground.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
+            .frame(height: inset).frame(maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea(edges: .top).allowsHitTesting(false).accessibilityHidden(true)
+    }
 }
