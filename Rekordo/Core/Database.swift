@@ -57,6 +57,7 @@ final class Database: @unchecked Sendable {
             switch value {
             case let text as String: sqlite3_bind_text(statement, index, text, -1, Self.transient)
             case let number as Int: sqlite3_bind_int64(statement, index, Int64(number))
+            case let number as Double: sqlite3_bind_double(statement, index, number)
             case let flag as Bool: sqlite3_bind_int64(statement, index, flag ? 1 : 0)
             default: sqlite3_bind_null(statement, index)
             }
@@ -86,8 +87,11 @@ final class Database: @unchecked Sendable {
                 let name = String(cString: sqlite3_column_name(statement, column))
                 switch sqlite3_column_type(statement, column) {
                 case SQLITE_INTEGER: row[name] = Int(sqlite3_column_int64(statement, column))
-                // JavaScript numbers can have been stored as REAL; they are whole all the same.
-                case SQLITE_FLOAT: row[name] = Int(sqlite3_column_double(statement, column).rounded())
+                // JavaScript numbers can have been stored as REAL and are whole all the same.
+                // The one that is not is a rating with a half star in it.
+                case SQLITE_FLOAT:
+                    let number = sqlite3_column_double(statement, column)
+                    if let whole = Int(exactly: number) { row[name] = whole } else { row[name] = number }
                 case SQLITE_TEXT: row[name] = String(cString: sqlite3_column_text(statement, column))
                 default: break
                 }

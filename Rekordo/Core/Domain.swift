@@ -116,7 +116,8 @@ struct Copy: Identifiable, Equatable, Hashable {
     var purchasedAt: String?
     var notes: String?
     var notesConflict: String?
-    var rating: Int?
+    /// Half a star to five, in halves.
+    var rating: Double?
     var hidden: Bool = false
     var sortIndex: Int?
     var createdAt: Int
@@ -198,6 +199,16 @@ enum Barcode {
         if d.count == 12 { return "\(part(0, 1)) \(part(1, 6)) \(part(6, 11)) \(part(11, 12))" }
         return String(d)
     }
+}
+
+enum Rating {
+    /// "★★★★½", the half written out, so that 4.5 cannot be mistaken for 4 or 5.
+    static func stars(_ rating: Double) -> String {
+        let halves = Int((min(5, max(0, rating)) * 2).rounded())
+        return String(repeating: "★", count: halves / 2) + (halves.isMultiple(of: 2) ? "" : "½") + String(repeating: "☆", count: (10 - halves) / 2)
+    }
+    /// "4" or "4.5", the way the web app writes it into a file.
+    static func plain(_ rating: Double) -> String { Int(exactly: rating).map(String.init) ?? String(rating) }
 }
 
 enum Money {

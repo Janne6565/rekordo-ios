@@ -16,7 +16,7 @@ enum CSV {
             let r = c.isManual ? c.manualRelease : c.catalogueKey.flatMap { releases[$0] }
             return [c.releaseId ?? "", c.albumId ?? "", r?.title ?? "", r?.artistName ?? "", r?.year.map(String.init) ?? "", c.format(in: r).rawValue,
                     r?.label ?? "", r?.catalogNumber ?? "", r?.country ?? "", c.condition?.rawValue ?? "", c.sleeveCondition?.rawValue ?? "",
-                    Money.input(c.pricePaidCents), c.currency, c.purchasedOn ?? "", c.purchasedAt ?? "", c.rating.map(String.init) ?? "", c.notes ?? ""]
+                    Money.input(c.pricePaidCents), c.currency, c.purchasedOn ?? "", c.purchasedAt ?? "", c.rating.map(Rating.plain) ?? "", c.notes ?? ""]
         })
     }
 

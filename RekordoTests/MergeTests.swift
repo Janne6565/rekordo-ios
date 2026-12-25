@@ -41,6 +41,15 @@ struct MergeTests {
         #expect(edited.edited(clock) { $0.rating = 4 } == edited)
     }
 
+    /// On the wire, in the export and beside the other side's answer: a half must never read as a whole.
+    @Test func aHalfStarStaysAHalf() throws {
+        let copy = makeCopy("a", testClock()) { $0.rating = 4.5 }
+        #expect(Copy(json: try #require(JSON.parse(JSON.data(copy.json)) as? JSONObject)) == copy)
+        #expect(CSV.library([copy], [:]).contains(",4.5,"))
+        #expect(CSV.library([makeCopy("b", testClock()) { $0.rating = 4 }], [:]).contains(",4,"))
+        #expect([4, 4.5, 5, 0.5].map(Rating.stars) == ["★★★★☆", "★★★★½", "★★★★★", "½☆☆☆☆"])
+    }
+
     @Test func explicitNullsReachTheServer() throws {
         let json = makeCopy("a", testClock()).json
         #expect(json["rating"] is NSNull)

@@ -20,7 +20,7 @@ struct StoreTests {
     @Test func recordsSurviveARoundTrip() throws {
         let store = try temporaryStore(), clock = testClock()
         let copy = makeCopy("a", clock) {
-            $0.condition = .vgPlus; $0.pricePaidCents = 1999; $0.notes = "it's \"fine\""; $0.hidden = true; $0.sortIndex = 3; $0.catalogArt = .hidden
+            $0.condition = .vgPlus; $0.pricePaidCents = 1999; $0.notes = "it's \"fine\""; $0.rating = 4.5; $0.hidden = true; $0.sortIndex = 3; $0.catalogArt = .hidden
         }
         let wish = makeWish("w", clock) { $0.desiredFormat = .cassette; $0.note = "blue one" }
         let photo = Photo(id: "p", copyId: "a", byteSize: 12, createdAt: 5).stamped(clock)
