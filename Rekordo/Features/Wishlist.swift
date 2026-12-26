@@ -41,6 +41,7 @@ struct WishlistScreen: View {
         }
         .task(id: model.wishes.map(\.albumId)) { await model.fetchWishCovers() }
         .sheet(isPresented: $typing) { ManualSheet(prefersWishlist: true).modifier(CoverChild()) }
+        .sheet(item: $model.found) { FoundSheet(wish: $0).modifier(CoverChild()) }
     }
 
     private var list: some View {
@@ -48,13 +49,13 @@ struct WishlistScreen: View {
             ForEach(model.sortedWishes) { wish in
                 NavigationLink(value: wish.id) { WishRow(wish: wish) }.navigationLinkIndicatorVisibility(.hidden)
                     .swipeActions(edge: .leading) {
-                        Button(L("wishlist.foundIt"), systemImage: "checkmark") { model.search("\(wish.title) \(wish.artistName)".trimmed) }.tint(.accent)
+                        Button(L("wishlist.foundIt"), systemImage: "checkmark") { model.find(wish) }.tint(.accent)
                     }
                     .swipeActions(edge: .trailing) {
                         Button(L("wishlist.remove"), systemImage: "trash", role: .destructive) { model.remove(wish: wish) }.tint(.remove)
                     }
                     .contextMenu {
-                        Button(L("wishlist.foundACopy"), systemImage: "checkmark") { model.search("\(wish.title) \(wish.artistName)".trimmed) }
+                        Button(L("wishlist.foundACopy"), systemImage: "checkmark") { model.find(wish) }
                         Button(L("wishlist.remove"), systemImage: "trash", role: .destructive) { model.remove(wish: wish) }
                     }
             }
@@ -87,6 +88,20 @@ struct WishlistScreen: View {
     }
     private func way(_ symbol: String, _ key: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { CardRow(title: L(key), symbol: symbol) { Chevron() } }.buttonStyle(PressStyle())
+    }
+}
+
+/// Adding the copy that was found. What was written by hand is in no catalogue, so it is filled in instead of looked up.
+private struct FoundSheet: View {
+    var wish: Wish
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if wish.albumId.isEmpty || ManualID.isManual(wish.albumId) {
+            ManualSheet(found: wish, done: { _ in model.wishPath = [] })
+        } else {
+            let wanted = model.wanted(wish)
+            AddSheet(release: wanted.release, pressingKnown: wanted.pressingKnown, prefer: wish.desiredFormat, found: wish) { model.wishPath = [] }
+        }
     }
 }
 
@@ -197,7 +212,7 @@ struct WishPage: View {
         .page()
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaBar(edge: .bottom) {
-            if !writing { BigButton(title: L("wishlist.foundACopy"), symbol: "checkmark") { model.search("\(wish.title) \(wish.artistName)".trimmed) }.padding(.horizontal, 16).padding(.vertical, 10) }
+            if !writing { BigButton(title: L("wishlist.foundACopy"), symbol: "checkmark") { model.find(wish) }.padding(.horizontal, 16).padding(.vertical, 10) }
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

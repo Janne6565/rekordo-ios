@@ -343,6 +343,8 @@ struct AddSheet: View {
     var release: Release
     var pressingKnown = true
     var prefer: Format?
+    /// The wish this copy answers. It can only go on the shelf then.
+    var found: Wish?
     var added: () -> Void = {}
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -376,8 +378,8 @@ struct AddSheet: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.close"), systemImage: "xmark") { dismiss() } } }
             .safeAreaBar(edge: .bottom) {
                 HStack(spacing: 10) {
-                    BigButton(title: L("nav.wishlist"), symbol: "heart", role: model.searchScope == .wishlist ? .primary : .quiet) { save(.wishlist) }
-                    BigButton(title: mine.isEmpty ? L("scan.shelf") : L("scan.owned.addSecond"), symbol: "books.vertical", role: model.searchScope == .wishlist ? .quiet : .primary) { save(.shelf) }
+                    if found == nil { BigButton(title: L("nav.wishlist"), symbol: "heart", role: model.searchScope == .wishlist ? .primary : .quiet) { save(.wishlist) } }
+                    BigButton(title: mine.isEmpty ? L(found == nil ? "scan.shelf" : "addSheet.addToShelf") : L("scan.owned.addSecond"), symbol: "books.vertical", role: found == nil && model.searchScope == .wishlist ? .quiet : .primary) { save(.shelf) }
                 }
                 .padding(.horizontal, 20).padding(.vertical, 10)
             }
@@ -391,6 +393,8 @@ struct AddSheet: View {
         }
         .task {
             pressings = (try? await Catalogue.pressings(release.albumId)) ?? []
+            // A wish from another device names its pressing before this one has heard of it.
+            if picked == nil, let wished = found?.releaseId, let same = pressings?.first(where: { $0.id == wished }) { pick(same) }
             if picked == nil, let prefer, let first = Pressings.first(pressings ?? [], prefer) { pick(first); guessed = true }
         }
     }
@@ -433,7 +437,7 @@ struct AddSheet: View {
         // An album's own cover stays with it when the pressing has none.
         var chosen = shown
         if chosen.coverArtUrl == nil { chosen.coverArtUrl = release.coverArtUrl }
-        if destination == .shelf { model.addCopy(chosen, pressingKnown: picked != nil, format: format) }
+        if destination == .shelf { model.addCopy(chosen, pressingKnown: picked != nil, format: format, found: found) }
         else { model.addWish(chosen, pressingKnown: picked != nil, format: format.flatMap { Format.wishable.contains($0) ? $0 : nil }) }
         done += 1
         added()
@@ -444,6 +448,8 @@ struct AddSheet: View {
 struct ManualSheet: View {
     var barcode: String?
     var prefersWishlist = false
+    /// The wish this copy answers. It fills in the form, and the copy can only go on the shelf.
+    var found: Wish?
     var keep: ((KeptScan) -> Void)?
     var done: (Copy) -> Void = { _ in }
     @Environment(AppModel.self) private var model
@@ -508,14 +514,22 @@ struct ManualSheet: View {
                 // On a small phone the keyboard leaves room for the field or the buttons, not both.
                 if focus == nil || UIScreen.main.bounds.height > 750 {
                     HStack(spacing: 10) {
-                        BigButton(title: L("nav.wishlist"), symbol: "heart", role: prefersWishlist ? .primary : .quiet) { save(.wishlist) }
-                        BigButton(title: L("scan.shelf"), symbol: "books.vertical", role: prefersWishlist ? .quiet : .primary) { save(.shelf) }
+                        if found == nil { BigButton(title: L("nav.wishlist"), symbol: "heart", role: prefersWishlist ? .primary : .quiet) { save(.wishlist) } }
+                        BigButton(title: L(found == nil ? "scan.shelf" : "addSheet.addToShelf"), symbol: "books.vertical", role: prefersWishlist ? .quiet : .primary) { save(.shelf) }
                     }
                     .disabled(!ready).padding(.horizontal, 16).padding(.vertical, 10)
                 }
             }
         }
-        .interactiveDismissDisabled(ready)
+        .interactiveDismissDisabled(ready && found == nil)
+        .onAppear(perform: fill)
+    }
+
+    private func fill() {
+        guard let found, fields.title == nil else { return }
+        (fields.title, fields.artist, fields.format) = (found.title, found.artistName, found.desiredFormat ?? .vinyl)
+        year = found.year.map(String.init) ?? ""
+        picture = model.wishPhotos[found.id].flatMap { try? Data(contentsOf: model.store.photoURL($0.id)) }.map { PickedPicture(data: $0) }
     }
 
     /// Says how many of this artist are already there, which also shows whether the name is spelled the same.
@@ -538,7 +552,7 @@ struct ManualSheet: View {
     private func save(_ destination: AddDestination) {
         fields.year = Int(year.trimmed)
         if let keep { keep(KeptScan(barcode: barcode ?? "", manual: fields, picture: picture, format: fields.format, destination: destination)); dismiss(); return }
-        if destination == .shelf { let copy = model.addManual(fields, picture: picture); dismiss(); done(copy) }
+        if destination == .shelf { let copy = model.addManual(fields, picture: picture, found: found); dismiss(); done(copy) }
         else {
             model.addManualWish(title: fields.title ?? "", artist: fields.artist ?? "", year: fields.year, format: fields.format.flatMap { Format.wishable.contains($0) ? $0 : nil }, note: nil, picture: picture)
             dismiss()

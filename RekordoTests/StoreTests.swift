@@ -18,6 +18,32 @@ struct StoreTests {
         #expect(!shelf.has(Album(albumId: "applemusic:9", title: "USB (Deluxe)", artistName: "Daughter")))
     }
 
+    @MainActor @Test func aFoundWishLeavesTheWishlist() throws {
+        let store = try temporaryStore(), clock = testClock()
+        let pressing = makeRelease("a", format: .cd)
+        try store.cache([pressing])
+        try store.put(makeWish("album", clock) { $0.desiredFormat = .vinyl })
+        try store.put(makeWish("pressing", clock) { $0.albumId = pressing.albumId; $0.releaseId = pressing.id })
+        try store.put(makeWish("typed", clock) { $0.albumId = ManualID.make("typed") })
+        let model = AppModel(store: store)
+
+        let album = try #require(model.wish("album")), wanted = model.wanted(album)
+        #expect(!wanted.pressingKnown && wanted.release.albumId == album.albumId)
+        // Found on another format than the one wished for, and listed under another catalogue's id.
+        var other = wanted.release
+        other.albumId = "discogs:master-1"
+        model.addCopy(other, pressingKnown: false, format: .cd, found: album)
+        #expect(model.wish("album") == nil && model.copies.count == 1)
+        model.takeUndo()
+        #expect(model.wish("album") != nil && model.copies.count == 1)
+
+        #expect(model.wanted(try #require(model.wish("pressing"))).release.id == pressing.id)
+        #expect(model.wanted(try #require(model.wish("pressing"))).pressingKnown)
+
+        model.addManual(ManualFields(title: "Typed", artist: "Somebody"), found: model.wish("typed"))
+        #expect(model.wish("typed") == nil && model.wish("pressing") != nil)
+    }
+
     @Test func pressingAStar() {
         #expect(Rating.pressed(5, nil, last: nil) == 5)
         #expect(Rating.pressed(5, 5, last: 5) == 4.5)

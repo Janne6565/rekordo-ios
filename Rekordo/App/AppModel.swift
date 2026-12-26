@@ -61,6 +61,8 @@ final class AppModel {
     var cover: FullScreen?
     var friendsPath: [FriendRoute] = []
     var wishPath: [String] = []
+    /// The wish somebody has just found, while they say which copy it is.
+    var found: Wish?
     /// Friend requests waiting for an answer.
     var requests = 0
     var youPath: [YouRoute] = []
@@ -217,8 +219,9 @@ final class AppModel {
     }
 
     /// A record that lands on the shelf takes itself off the wishlist, and says so.
-    private func satisfy(_ copy: Copy, _ release: Release?) {
-        guard let wish = WishRules.satisfied(by: copy, release, in: store.wishes()) else { return }
+    /// `found` is the wish it was added from, which is met whatever format or edition it turned out to be.
+    private func satisfy(_ copy: Copy, _ release: Release?, found: Wish?) {
+        guard let wish = found.flatMap({ store.wish($0.id) }) ?? WishRules.satisfied(by: copy, release, in: store.wishes()) else { return }
         commit { try store.put(wish.tombstoned(clock, now: nowMs())) }
         let since = Date(ms: wish.createdAt).formatted(.dateTime.month(.abbreviated).year().locale(L10n.locale))
         offer(.init(kind: .satisfied, title: L("undo.wishSatisfied"), line: L("undo.wishSince", ["title": wish.title, "since": since]), action: L("undo.keepIt")) { [weak self] in
@@ -263,33 +266,31 @@ final class AppModel {
 
     /// `release` is a pressing, or an album somebody has not chosen a pressing of.
     @discardableResult
-    func addCopy(_ release: Release, pressingKnown: Bool = true, format: Format? = nil) -> Copy {
+    func addCopy(_ release: Release, pressingKnown: Bool = true, format: Format? = nil, found: Wish? = nil) -> Copy {
         var copy = Copy(id: newID(), albumId: release.albumId, releaseId: pressingKnown ? release.id : nil, currency: store.defaultCurrency, createdAt: nowMs())
         if let format, format != release.format { copy.manualFormat = format }
-        return land(copy, release)
+        return land(copy, release, found: found)
     }
 
     @discardableResult
-    func addManual(_ fields: ManualFields, picture: PickedPicture? = nil) -> Copy {
+    func addManual(_ fields: ManualFields, picture: PickedPicture? = nil, found: Wish? = nil) -> Copy {
         var copy = Copy(id: newID(), currency: store.defaultCurrency, createdAt: nowMs())
         (copy.releaseId, copy.albumId) = (ManualID.make(copy.id), ManualID.make(copy.id))
         copy.fill(fields)
-        let landed = land(copy, nil)
+        let landed = land(copy, nil, found: found)
         if let picture { addPhoto(picture, copy: landed.id) }
         return landed
     }
 
-    private func land(_ draft: Copy, _ release: Release?) -> Copy {
+    private func land(_ draft: Copy, _ release: Release?, found: Wish? = nil) -> Copy {
         let copy = draft.stamped(clock)
         commit {
             if let release { try store.cache([release]) }
             try store.put(copy)
             store.rememberOrigins([copy.id], .manual)
         }
-        if let release {
-            satisfy(copy, release)
-            enrich(release.id)
-        }
+        if release != nil || found != nil { satisfy(copy, release, found: found) }
+        if let release { enrich(release.id) }
         return copy
     }
 
@@ -616,6 +617,18 @@ final class AppModel {
     func show(wish id: String) {
         tab = .wishlist
         wishPath = [id]
+    }
+    /// Straight to adding the copy. Only a barcode nobody has identified yet still has to be looked up.
+    func find(_ wish: Wish) {
+        if wish.title.isEmpty, let barcode = wish.pendingBarcode { search(barcode) } else { found = wish }
+    }
+    /// What is known of the record a wish names: the pressing if one was wished for, otherwise the album.
+    func wanted(_ wish: Wish) -> (release: Release, pressingKnown: Bool) {
+        if let id = wish.releaseId, var release = store.releases([id])[id] {
+            release.coverArtUrl = release.coverArtUrl ?? wishCover(wish)
+            return (release, true)
+        }
+        return (Release(id: wish.albumId, albumId: wish.albumId, title: wish.title, artistName: wish.artistName, year: wish.year, format: .other, coverArtUrl: wishCover(wish), cachedAt: nowMs()), false)
     }
     func sort(copies sort: LibrarySort) {
         if sort == .rating, librarySort != .rating { librarySortBase = librarySort; store.set("librarySortBase", librarySort.rawValue) }
