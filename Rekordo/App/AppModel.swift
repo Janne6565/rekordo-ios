@@ -64,7 +64,8 @@ final class AppModel {
     /// Friend requests waiting for an answer.
     var requests = 0
     var youPath: [YouRoute] = []
-    var searchTerm = ""
+    /// What the search is asked to show next. Empty starts it over, nil leaves it as it is.
+    var searchTerm: String?
     var searchScope: AddDestination = .shelf
     let crate = ScanCrate()
 

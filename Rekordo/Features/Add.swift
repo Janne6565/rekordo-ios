@@ -10,6 +10,7 @@ struct Adding: Identifiable {
 struct SearchScreen: View {
     @Environment(AppModel.self) private var model
     @State private var term = ""
+    @State private var path = NavigationPath()
     @State private var results: AlbumResults?
     @State private var scanned: [Release]?
     @State private var artists: [Artist] = []
@@ -28,7 +29,7 @@ struct SearchScreen: View {
     private var query: String { term.trimmed }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             ScrollView {
                 VStack(spacing: 26) {
                     if query.count < 2 { idle }
@@ -53,14 +54,14 @@ struct SearchScreen: View {
         .onChange(of: model.searchTerm) { _, next in take(next) }
         .onChange(of: model.tab) { _, tab in if tab != .search { model.searchScope = .shelf } }
         .sheet(item: $adding) { AddSheet(release: $0.release, pressingKnown: $0.pressingKnown, prefer: $0.prefer) { model.store.rememberSearch(query) }.modifier(CoverChild()) }
-        .sheet(isPresented: $typing) { ManualSheet(prefersWishlist: model.searchScope == .wishlist).modifier(CoverChild()) }
+        .sheet(isPresented: $typing) { ManualSheet(prefersWishlist: model.searchScope == .wishlist, done: { model.record = RecordRoute(id: $0.id) }).modifier(CoverChild()) }
         .task { if model.copies.count < 3, examples.isEmpty { examples = (try? await Catalogue.albumCovers(Example.all.map(\.albumId))) ?? [:] } }
     }
 
-    private func take(_ next: String) {
-        guard !next.isEmpty else { return }
-        term = next
-        model.searchTerm = ""
+    private func take(_ next: String?) {
+        guard let next else { return }
+        (term, path) = (next, NavigationPath())
+        model.searchTerm = nil
     }
 
     private func look() async {

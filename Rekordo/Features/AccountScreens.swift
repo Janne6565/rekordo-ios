@@ -174,6 +174,7 @@ struct FramingScreen: View {
     @Environment(\.dismiss) private var dismiss
     @State private var zoom: CGFloat = 1
     @State private var offset = CGSize.zero
+    @State private var side: CGFloat = 1
     @State private var startZoom: CGFloat?
     @State private var startOffset: CGSize?
     @State private var sending = false
@@ -186,7 +187,7 @@ struct FramingScreen: View {
     var body: some View {
         NavigationStack {
             GeometryReader { proxy in
-                let side = min(proxy.size.width - 40, proxy.size.height - 40), base = fitted(side)
+                let base = fitted(side)
                 Image(uiImage: image).resizable().frame(width: base.width * zoom, height: base.height * zoom).offset(offset)
                     .frame(width: proxy.size.width, height: proxy.size.height).clipped()
                     .overlay { Rectangle().fill(.black.opacity(0.55)).reverseMask { Circle().frame(width: side, height: side) }.allowsHitTesting(false) }
@@ -205,25 +206,35 @@ struct FramingScreen: View {
                     .onTapGesture(count: 2) { withAnimation(.snappy) { scale(to: zoom > 1.5 ? 1 : 2.5, side) } }
                     .accessibilityElement().accessibilityLabel(L("account.picture.framing.title"))
                     .accessibilityAdjustableAction { scale(to: zoom * ($0 == .increment ? 1.25 : 0.8), side) }
-                    .safeAreaInset(edge: .bottom) { footer(side) }
             }
+            .onGeometryChange(for: CGFloat.self) { max(1, min($0.size.width, $0.size.height) - 40) } action: { next in
+                offset = CGSize(width: offset.width * next / side, height: offset.height * next / side)
+                side = next
+            }
+            // Outside the measured area: inside it, the footer was pushed off the screen.
+            .safeAreaInset(edge: .bottom, spacing: 0) { footer }
             .background(.black).ignoresSafeArea(.container, edges: .horizontal)
             .navigationTitle(L("account.picture.framing.title")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel"), systemImage: "xmark") { dismiss() }.disabled(sending) } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L("common.cancel"), systemImage: "xmark") { dismiss() }.disabled(sending) }
+                ToolbarItem(placement: .confirmationAction) {
+                    if sending { ProgressView() }
+                    else { Button(L("account.picture.framing.use"), systemImage: "checkmark", action: send).buttonStyle(.glassProminent).tint(.accent) }
+                }
+            }
         }
         .preferredColorScheme(.dark).interactiveDismissDisabled(sending)
     }
 
-    private func footer(_ side: CGFloat) -> some View {
-        VStack(spacing: 8) {
-            if let problem { Text(problem).font(.footnote).foregroundStyle(Color.remove) }
-            else if let progress { Text(L("account.picture.uploading", ["sent": Megabytes.text(Int(progress.0)), "total": Megabytes.text(Int(progress.1))])).font(.footnote).foregroundStyle(.secondary) }
-            else { Text(L("account.picture.framing.hint")).font(.footnote).foregroundStyle(.secondary) }
-            BigButton(title: L("account.picture.framing.use"), busy: sending) { send(side) }
+    private var footer: some View {
+        VStack(spacing: 14) {
+            if let problem { Text(problem).font(.subheadline).foregroundStyle(Color.remove) }
+            else if let progress { Text(L("account.picture.uploading", ["sent": Megabytes.text(Int(progress.0)), "total": Megabytes.text(Int(progress.1))])).font(.subheadline).monospacedDigit().foregroundStyle(.secondary) }
+            else { Text(L("account.picture.framing.hint")).font(.subheadline) }
+            Text(L("account.picture.framing.publicShort")).font(.footnote).foregroundStyle(.secondary)
             BigButton(title: L("account.picture.framing.reset"), role: .plain) { withAnimation(.snappy) { (zoom, offset) = (1, .zero) } }.disabled(sending || zoom == 1 && offset == .zero)
-            Text(L("account.picture.framing.publicShort")).font(.caption).foregroundStyle(.secondary)
         }
-        .multilineTextAlignment(.center).padding(.horizontal, 20).padding(.vertical, 10)
+        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).padding(.horizontal, 32).padding(.top, 18).padding(.bottom, 8).frame(maxWidth: .infinity).background(.black)
     }
 
     private func fitted(_ side: CGFloat) -> CGSize {
@@ -239,7 +250,7 @@ struct FramingScreen: View {
         offset = held(CGSize(width: offset.width * ratio, height: offset.height * ratio), next, side)
         zoom = next
     }
-    private func send(_ side: CGFloat) {
+    private func send() {
         let base = fitted(side), pixels = picture.size.width / (base.width * zoom), edge = side * pixels
         let x = ((base.width * zoom - side) / 2 - offset.width) * pixels, y = ((base.height * zoom - side) / 2 - offset.height) * pixels
         let size = min(edge, picture.size.width, picture.size.height).rounded(.down)

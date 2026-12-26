@@ -10,7 +10,6 @@ struct LibraryScreen: View {
     @State private var minRating: Int?
     @State private var filtering = false
     @State private var rolling = false
-    @State private var typing = false
     @State private var editing: Copy?
     @State private var second: Copy?
     @State private var removing: Copy?
@@ -52,7 +51,6 @@ struct LibraryScreen: View {
             .autocorrectionDisabled()
         }
         .sheet(isPresented: $rolling) { RollSheet(format: format, minRating: minRating).modifier(CoverChild()) }
-        .sheet(isPresented: $typing) { ManualSheet(done: { model.record = RecordRoute(id: $0.id) }).modifier(CoverChild()) }
         .sheet(item: $editing) { CopyEditor(copy: $0).modifier(CoverChild()) }
         .sheet(item: $second) { copy in if let release = model.release(copy) { AddSheet(release: release, pressingKnown: copy.releaseId != nil, prefer: copy.format(in: release)).modifier(CoverChild()) } }
         .removal(of: $removing)
@@ -161,12 +159,9 @@ struct LibraryScreen: View {
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                Button(L("add.scan"), systemImage: "barcode.viewfinder") { model.cover = .scanner }
-                Button(L("finder.searchCatalogue"), systemImage: "magnifyingglass") { model.search() }
-                Button(L("add.manualCard.title"), systemImage: "square.and.pencil") { typing = true }
-            } label: { Label(L("library.addItem"), systemImage: "plus") }
-            .menuStyle(.button).buttonStyle(.glassProminent).buttonBorderShape(.circle).tint(.accent)
+            // The search page offers the scanner and typing it in as well.
+            Button(L("library.addItem"), systemImage: "plus") { model.search() }
+            .buttonStyle(.glassProminent).buttonBorderShape(.circle).tint(.accent)
         }
     }
 }

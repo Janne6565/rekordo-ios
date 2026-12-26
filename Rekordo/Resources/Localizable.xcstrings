@@ -841,13 +841,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ziehen zum Verschieben · zwei Finger zum Zoomen · Doppeltipp zum Heranholen"
+            "value" : "Zieh das Bild zurecht und zoome mit zwei Fingern."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "drag to move · pinch to zoom · double tap to go in"
+            "value" : "Drag to move the picture, pinch to zoom."
           }
         }
       }
@@ -858,13 +858,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "öffentlich · auch Fremde sehen das"
+            "value" : "Dein Bild ist öffentlich, auch Fremde sehen es."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "public · strangers see this"
+            "value" : "Your picture is public, strangers can see it."
           }
         }
       }
