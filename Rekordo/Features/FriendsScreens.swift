@@ -308,6 +308,8 @@ private struct ActivitySheet: View {
     var entry: ActivityEntry
     var go: (FriendRoute) -> Void
     @Environment(\.dismiss) private var dismiss
+    /// What a single record needs, bar included. The first value is a guess until it has been laid out.
+    @State private var fitted: CGFloat = 530
     var body: some View {
         let handle = entry.actor.handle, name = entry.actor.name, formats = Dictionary(grouping: entry.items.compactMap(\.format)) { $0 }.mapValues(\.count).sorted { $0.value > $1.value }
         NavigationStack {
@@ -352,10 +354,13 @@ private struct ActivitySheet: View {
                 }
                 .padding(.horizontal, 20).padding(.bottom, 20)
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .onScrollGeometryChange(for: CGFloat.self) { ($0.contentSize.height + $0.contentInsets.top).rounded(.up) } action: { _, next in fitted = next }
             .page(.canvas)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("friends.sheet.close"), systemImage: "xmark") { dismiss() } } }
         }
-        .presentationDetents([.medium, .large])
+        // Half the screen cuts a single record off at its button; a list may scroll.
+        .presentationDetents([entry.count > 1 ? .medium : .height(fitted), .large])
     }
     private var when: String {
         let times = entry.items.compactMap(\.occurredAt), day = Dates.day(entry.occurredAt)
