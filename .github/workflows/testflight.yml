@@ -1,0 +1,114 @@
+name: TestFlight
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  upload:
+    name: Archive and upload
+    needs: check
+    runs-on: xcode-27
+    timeout-minutes: 60
+    environment: testflight
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Choose version and build number
+        run: |
+          version=$(sed -nE 's/.*MARKETING_VERSION = ([^;]+);.*/\1/p' Rekordo.xcodeproj/project.pbxproj | sort -u)
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the project says $version."
+            exit 1
+          fi
+          # Builds up to 8 were numbered by hand, so these start well above them.
+          build=$((100 + GITHUB_RUN_NUMBER))
+          echo "BUILD_NUMBER=$build" >> "$GITHUB_ENV"
+          echo "Rekordo $version ($build)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Install the signing material
+        env:
+          CERTIFICATE_P12: ${{ secrets.DISTRIBUTION_CERTIFICATE_P12 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.DISTRIBUTION_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.PROVISIONING_PROFILE }}
+          API_KEY: ${{ secrets.APP_STORE_CONNECT_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in CERTIFICATE_P12 CERTIFICATE_PASSWORD PROFILE API_KEY; do
+            [ -n "${!name}" ] || { echo "::error::$name is empty. Are the secrets set in the testflight environment?"; exit 1; }
+          done
+
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          keychain_password=$(uuidgen)
+          printf '%s' "$CERTIFICATE_P12" | base64 -D > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$keychain_password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$keychain_password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -P "$CERTIFICATE_PASSWORD" -f pkcs12 -k "$keychain" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          rm "$RUNNER_TEMP/certificate.p12"
+
+          printf '%s' "$PROFILE" | base64 -D > "$RUNNER_TEMP/profile.mobileprovision"
+          security cms -D -i "$RUNNER_TEMP/profile.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          uuid=$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist")
+          profiles="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          mkdir -p "$profiles"
+          mv "$RUNNER_TEMP/profile.mobileprovision" "$profiles/$uuid.mobileprovision"
+          echo "PROFILE_UUID=$uuid" >> "$GITHUB_ENV"
+          echo "TEAM_ID=$(plutil -extract TeamIdentifier.0 raw "$RUNNER_TEMP/profile.plist")" >> "$GITHUB_ENV"
+
+          printf '%s\n' "$API_KEY" > "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Archive
+        run: |
+          # The checked in entitlements name the development push service, which a store profile does not allow.
+          cp Config/Rekordo.entitlements "$RUNNER_TEMP/Release.entitlements"
+          plutil -replace aps-environment -string production "$RUNNER_TEMP/Release.entitlements"
+          xcodebuild archive -project Rekordo.xcodeproj -scheme Rekordo -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build -archivePath "$RUNNER_TEMP/Rekordo.xcarchive" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER="$PROFILE_UUID" \
+            CODE_SIGN_ENTITLEMENTS="$RUNNER_TEMP/Release.entitlements"
+
+      - name: Upload to TestFlight
+        env:
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+        run: |
+          options="$RUNNER_TEMP/export.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string upload "$options"
+          plutil -insert signingStyle -string manual "$options"
+          plutil -insert signingCertificate -string "Apple Distribution" "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          plutil -insert manageAppVersionAndBuildNumber -bool false "$options"
+          plutil -insert uploadSymbols -bool true "$options"
+          plutil -insert provisioningProfiles -dictionary "$options"
+          plutil -insert 'provisioningProfiles.de\.jannekeipert\.musiccollector' -string "$PROFILE_UUID" "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Rekordo.xcarchive" -exportOptionsPlist "$options" \
+            -exportPath "$RUNNER_TEMP/export" -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER_ID"
+
+      - name: Remove the signing material
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" || true
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/certificate.p12" "$RUNNER_TEMP/profile.mobileprovision"
