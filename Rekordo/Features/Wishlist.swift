@@ -203,6 +203,11 @@ struct WishPage: View {
                         .padding(18).background(Color.surface, in: .rect(cornerRadius: 24))
                 }
                 .padding(.top, 26)
+                Button { dismiss(); model.remove(wish: wish) } label: {
+                    Label(L("remove.removeWish"), systemImage: "trash").font(.body.weight(.semibold)).foregroundStyle(Color.remove)
+                        .frame(maxWidth: .infinity, minHeight: 54).background(Color.surface, in: .rect(cornerRadius: 26)).contentShape(.rect)
+                }
+                .buttonStyle(PressStyle()).padding(.top, 18)
                 if !owned.isEmpty { also(owned, wish) }
                 TracklistSection(releaseId: wish.releaseId ?? (wish.albumId.isEmpty ? nil : wish.albumId)).padding(.top, 30).padding(.horizontal, 4)
             }
